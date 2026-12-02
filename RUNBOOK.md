@@ -100,6 +100,15 @@ For this controller-only score-gate change, leave localization/RViz/joystick ope
 deploy if needed, reopen T4 with `./smc.sh nav`, then T5 `./smc.sh navgo` once with the floor clear.
 Reloading T4 discards the old run; T5 creates a new trajectory at the current Cartographer pose.
 
+## 2c. Disturbance tests (controller comparison)
+Two modes. Use a NEW run_name every run.
+| Mode | T4 command | Who corrects the disturbance |
+|---|---|---|
+| A. controller only | `./smc.sh nav controller:=smc laps:=1 trigger_dev:=99 run_name:=pull_smc` | only the controller (A* push-rejoin off; obstacle stop + CBF still on) |
+| B. full stack | `./smc.sh nav controller:=smc laps:=1 run_name:=push_smc_full` | < 0.15 m: controller; bigger push: A* route, tracked by the same controller |
+Repeat mode A with `controller:=pid` and `controller:=fbl`. T5: `./smc.sh navgo`, then `./smc.sh plot`.
+Same disturbance each run (same lobe, same pull/push), battery >= 7.8 V.
+
 ## 3. Mapping (new map)
 `./carto.sh start` → drive loop → `./carto.sh save lab2`
 
