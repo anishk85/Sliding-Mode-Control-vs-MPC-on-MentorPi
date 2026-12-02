@@ -73,7 +73,8 @@ case "$1" in
     is_bg "$@" || rfg track track_stop
     ;;
   trackgo)
-    rexec "ros2 service call /smc_track/start std_srvs/srv/Trigger" | grep -E "success|message"
+    rexec "ros2 service list 2>/dev/null | grep -q '^/smc_track/start'" || { echo "/smc_track not loaded (smc_nav (nav/write) is loaded? use: smc.sh navgo)"; exit 1; }
+    rexec "timeout 20 ros2 service call /smc_track/start std_srvs/srv/Trigger" | grep -E "success|message" || echo "no answer from /smc_track/start within 20 s"
     ;;
   trackstop)
     rexec "ros2 service call /smc_track/stop std_srvs/srv/Trigger" | grep -E "success|message"
@@ -83,7 +84,8 @@ case "$1" in
     exec "$0" nav "text:='$TXT'" "$@"
     ;;
   navgo)
-    rexec "ros2 service call /smc_nav/start std_srvs/srv/Trigger" | grep -E "success|message"
+    rexec "ros2 service list 2>/dev/null | grep -q '^/smc_nav/start'" || { echo "/smc_nav not loaded (smc_track is loaded? use: smc.sh trackgo)"; exit 1; }
+    rexec "timeout 20 ros2 service call /smc_nav/start std_srvs/srv/Trigger" | grep -E "success|message" || echo "no answer from /smc_nav/start within 20 s"
     ;;
   navstop)
     rexec "ros2 service call /smc_nav/stop std_srvs/srv/Trigger" | grep -E "success|message"
