@@ -1,0 +1,12 @@
+# ROS build output
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+__pycache__/
+*.pyc
+.pytest_cache/
+# private copy of robot vault folder
+robot_backup/
+*.tar.gz
+# Hiwonder vendor package (large STL meshes, not our code)
+ros2_ws/src/mentorpi_description/

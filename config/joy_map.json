@@ -1,0 +1,24 @@
+{
+  "device": "/dev/input/js0",
+  "vx": {
+    "axis": 1,
+    "sign": -1,
+    "rest": 258
+  },
+  "vy": {
+    "axis": 0,
+    "sign": -1,
+    "rest": 258
+  },
+  "wz": {
+    "axis": 3,
+    "sign": -1,
+    "rest": 258
+  },
+  "deadman": [
+    4,
+    6
+  ],
+  "turbo": 5,
+  "stop": 1
+}

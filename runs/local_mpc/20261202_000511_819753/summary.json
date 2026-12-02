@@ -1,0 +1,125 @@
+{
+  "simulation_only": true,
+  "settings": {
+    "out": "runs/local_mpc/20261202_000511_819753",
+    "duration": 63.0,
+    "dt": 0.02,
+    "traj": "figure8",
+    "size": 1.0,
+    "period": 60.0,
+    "plant": "identified",
+    "seed": 1,
+    "noise": 0.003,
+    "push": [
+      20.0,
+      0.0,
+      0.15,
+      0.15
+    ],
+    "mpc_budget": 0.0,
+    "horizon": 15
+  },
+  "plant_parameters": {
+    "v_delay": 0.16,
+    "v_tau": 0.05,
+    "v_gain": 0.87,
+    "w_delay": 0.08,
+    "w_tau": 0.25,
+    "w_gain": 0.95,
+    "skid": -0.17
+  },
+  "smc_parameters": {
+    "k0": 10.0,
+    "P": [
+      0.6,
+      1.2
+    ],
+    "Q": [
+      0.01,
+      0.03
+    ],
+    "phi": [
+      0.1,
+      0.4
+    ]
+  },
+  "mpc_parameters": {
+    "horizon": 15,
+    "prediction_dt": 0.1,
+    "q": [
+      40.0,
+      40.0,
+      1.0
+    ],
+    "r": [
+      0.1,
+      0.05
+    ],
+    "rd": [
+      0.5,
+      0.1
+    ],
+    "terminal_scale": 4.0,
+    "max_iterations": 30,
+    "max_solve_time": 0.0,
+    "ftol": 1e-06
+  },
+  "command_limits": [
+    0.25,
+    0.25,
+    0.8
+  ],
+  "ff_gain": [
+    0.87,
+    1.0,
+    0.93
+  ],
+  "runs": {
+    "smc": {
+      "samples": 3150,
+      "duration_s": 62.980000000000004,
+      "position_rmse_m": 0.04975069258163482,
+      "position_max_m": 0.15079577944556927,
+      "yaw_rmse_rad": 0.05326682791592526,
+      "tv_v": 2.013189601540172,
+      "tv_w": 5.254135250504503,
+      "rms_v": 0.11912042298312486,
+      "rms_w": 0.19635317181480702,
+      "ctrl_solve_ms_p95": 0.028352499884931583,
+      "ctrl_solve_ms_max": 0.14944200120226014,
+      "ctrl_step_ms_p95": 0.028352499884931583,
+      "ctrl_step_ms_max": 0.14944200120226014,
+      "status_counts": {
+        "analytic": 3150
+      },
+      "completed": true,
+      "reason": "completed",
+      "controller": "smc",
+      "push_applied": true,
+      "requested_duration_s": 63.0
+    },
+    "mpc": {
+      "samples": 3150,
+      "duration_s": 62.980000000000004,
+      "position_rmse_m": 0.021736990277086032,
+      "position_max_m": 0.1504810486540244,
+      "yaw_rmse_rad": 0.0792442888279916,
+      "tv_v": 12.122297761008987,
+      "tv_w": 22.787257659543755,
+      "rms_v": 0.1228744506594221,
+      "rms_w": 0.22956437355375028,
+      "ctrl_solve_ms_p95": 3.364730499743017,
+      "ctrl_solve_ms_max": 42.40500199921371,
+      "ctrl_step_ms_p95": 3.8802293998742217,
+      "ctrl_step_ms_max": 42.86223700000846,
+      "status_counts": {
+        "converged": 3150
+      },
+      "completed": true,
+      "reason": "completed",
+      "controller": "mpc",
+      "push_applied": true,
+      "requested_duration_s": 63.0
+    }
+  }
+}

@@ -1,0 +1,3 @@
+motor_type none: resist/brake
+motor_type none: y y brake
+motor_type 0: y n runaway

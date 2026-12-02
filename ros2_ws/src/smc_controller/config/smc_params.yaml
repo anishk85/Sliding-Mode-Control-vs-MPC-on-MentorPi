@@ -1,0 +1,68 @@
+smc_controller:
+  ros__parameters:
+    pose_source: tf            # tf = Cartographer map->base_footprint | odom
+    map_frame: map
+    base_frame: base_footprint
+    cmd_vel_topic: /controller/cmd_vel
+    drive: diff                # diff = forward + turn only (no strafe; strafe slips ~40 deg) | holonomic
+    controller: smc            # diff: smc | mpc | kanayama    holonomic: smc | pi
+    rate: 50.0
+    pose_timeout: 0.3
+    duration: 60.0
+    laps: 2.0                  # stop after 2 periods (+ramp)
+    max_error: 0.40            # m -> abort
+    max_radius: 2.0            # m from start -> abort
+    autostart: false
+
+    traj:
+      kind: figure8            # hold | line | circle | figure8 | square
+      size: 1.0                # m  figure8: 2*size wide, size tall; tightest turn radius = size (bigger = less skid)
+      period: 60.0             # s per lap -> peak 0.15 m/s; model: 1.53 cm RMSE (vs 1.85 at size .5)
+      heading: fixed           # fixed (pure mecanum translation) | tangent (faces along path)
+      ramp: 3.0
+
+    # SMC  per axis [x, y, theta]
+    # run 1 (lam 1, eta .5, k .05, phi .05): 13.8 cm RMSE, oscillation, 35% saturated -> softened:
+    lam: [0.6, 0.6, 0.8]       # surface slope: error decay rate on the surface
+    k:   [0.03, 0.03, 0.08]    # switching gain > disturbance bound (m/s, rad/s)
+    eta: [0.4, 0.4, 0.6]       # proportional reaching
+    phi: [0.08, 0.08, 0.1]     # boundary layer (anti-chattering) - wider vs ~1 cm Cartographer jitter
+
+    # diff-drive SMC (Yang & Kim 1999): s1 = e_x, s2 = e_th + atan(k0 v_d e_y)
+    # run 3 (k0 6, P [1,.8]): real 3.42 cm RMSE. Plant identified + validated (model 3.1 cm vs real 3.4 cm):
+    #   v: delay .16 s, tau .05 s, gain .87 | w: delay .08 s, tau .25 s, gain .95 | skid vy = -0.17 v w
+    # re-optimized on validated model -> model 1.85 cm RMSE (runs/model_hybrid.json, tools/model_fit.py)
+    uni.k0: 10.0
+    uni.P: [0.6, 1.2]          # [along, heading] proportional reaching (lower along = less v jitter)
+    uni.Q: [0.01, 0.03]        # switching gains [m/s, rad/s]
+    uni.phi: [0.1, 0.4]        # boundary layers
+    skid_comp: -0.17           # lateral skid coefficient: aim nose into turns by -atan(k w_d)
+    # Kanayama baseline (controller: kanayama)
+    kan.kx: 1.0
+    kan.ky: 20.0
+    kan.kth: 2.0
+
+    # Nonlinear unicycle MPC (opt-in controller:=mpc); local preparation, not Pi validated.
+    mpc.horizon: 15
+    mpc.prediction_dt: 0.1     # 1.5 s preview; control loop still runs at rate above
+    mpc.q: [40.0, 40.0, 1.0]   # world x/y/yaw tracking cost
+    mpc.r: [0.1, 0.05]         # deviation from reference v/w
+    mpc.rd: [0.5, 0.1]         # changes from previous applied v/w (soft penalty, not slew limits)
+    mpc.terminal_scale: 4.0
+    mpc.max_iterations: 30
+    mpc.max_solve_time: 0.015   # cooperative solve budget; best bounded iterate on timeout
+    mpc.ftol: 0.000001
+
+    # PI baseline (controller: pi, holonomic only)
+    pi.kp: [1.0, 1.0, 1.0]
+    pi.ki: [0.2, 0.2, 0.2]
+
+    u_max: [0.25, 0.25, 0.8]   # vx, vy m/s, wz rad/s
+    int_limit: [0.05, 0.05, 0.1]   # small: lam*int_limit = max integral push (3 cm/s)
+
+    # plant compensation (from run 1 log; refine with: smc.sh ident)
+    # measured by smc.sh ident (2026-11-21): fwd 0.87, strafe 0.58@0.1 / 0.80@0.2 m/s (deadband ~0.045), yaw 0.93 (~0.55 s to respond)
+    ff_gain: [0.87, 0.70, 0.93]  # actual/commanded speed: forward, strafe, yaw
+    deadband: [0.0, 0.045, 0.0]  # m/s added to nonzero strafe cmds (rollers slip below ~0.05 m/s)
+    pose_avg: 0.1               # average TF pose over one lidar scan (removes 10 Hz Cartographer sawtooth)
+    delay_comp: 0.11            # s, from ident pose delay (~0.2 s) minus first-order rise
