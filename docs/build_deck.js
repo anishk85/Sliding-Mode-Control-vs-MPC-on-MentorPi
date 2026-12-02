@@ -443,8 +443,83 @@ divider("05", "SMC vs ISMC vs PID vs FBL", "Same errors, same feed-forward, same
 }
 
 // =====================================================================
+sec("Disturbance tests");
+divider("06", "Disturbance tests: controller only", "Push tests with A* switched off, so only the controller brings the robot back.");
+{
+  const s = content("Test setup: smc_track (controller only)", "Same code path as navigation, only the recovery decisions are switched off. Pushes were applied by hand at random.");
+  card(s, M, 1.4, 5.9, 5.25, "What is different from smc_nav", [
+    "Push / pull off the path is NOT handed to A* — only the controller pulls the robot back",
+    "Obstacle on path: no detour; CBF filter and hard stop still keep it safe",
+    "Localization loss ends the run (no automatic A* return)",
+    "Same gains, feed-forward, delay/skid compensation, governor, logging → fair comparison",
+  ], C.accent2, { bodySize: 17 });
+  table(s, [
+    ["Run", "Path speed", "Pushes"],
+    ["SMC", "0.096 m/s", "3 (22, 25, 44 cm)"],
+    ["PID", "0.102 m/s", "2 (25, 27 cm)"],
+    ["FBL", "0.069 m/s", "2 (24, 37 cm)"],
+  ], M + 6.2, 1.45, 5.93, [1.6, 1.9, 2.43], { fontSize: 16, rowH: 0.55 });
+  card(s, M + 6.2, 3.95, 5.93, 2.7, "Caveats", [
+    "Random hand pushes: 2–3 per controller, different sizes",
+    "FBL run was slower (size 0.7, 60 s) → results are indicative",
+    "CBF blips at each push = operator's hand near the robot",
+  ], C.accent5, { bodySize: 16 });
+}
+{
+  const s = content("Runs drawn on the SLAM map", "Poses are Cartographer's map-frame estimates on map lab1; walls from the saved occupancy grid.");
+  img(s, "track_on_map.png", M, 1.25, CW, 5.0, "Controller-only runs on the Cartographer map");
+  caption(s, "Dashed = reference figure-8, solid = robot pose from Cartographer, X = push location. Map lab1, 5 cm cells.", M, 6.35, CW);
+}
+{
+  const s = content("Distance to path over time", "Each spike is a hand push. Look at how fast each curve returns to zero and whether it leaves a tail.");
+  img(s, "push_dev_time.png", M, 1.2, 8.3, 5.55, "Deviation over time per controller");
+  card(s, M + 8.6, 1.4, 3.53, 5.25, "What it shows", [
+    "FBL: drops straight back, nearly no tail",
+    "PID: fast drop, small oscillating tail (~2 cm)",
+    "SMC: fast first drop, then a slow 4–15 cm tail",
+    "SMC 44 cm push not recovered before run end",
+  ], C.accent1, { bodySize: 16 });
+}
+{
+  const s = content("Push-by-push results", "Recovery is measured from the peak. TV ω = total variation of the turn command during recovery (steering effort).");
+  table(s, [
+    ["Controller", "Peak [cm]", "→ 10 cm [s]", "→ 5 cm [s]", "→ 3 cm [s]", "Tail 5–10 s [cm]", "Turn effort TV ω"],
+    ["SMC", "25", "1.2", "1.5", "12.6", "6.4", "2.0"],
+    ["SMC", "22", "0.4", "6.7", "8.7", "4.1", "2.3"],
+    ["SMC", "44", "—", "—", "not recovered", "14.7", "1.1"],
+    ["PID", "27", "0.9", "3.4", "5.5", "1.8", "0.8"],
+    ["PID", "25", "3.0", "4.4", "5.3", "2.4", "0.6"],
+    ["FBL", "24", "0.5", "1.1", "3.9", "1.0", "3.3"],
+    ["FBL", "37", "1.5", "1.6", "4.7", "1.2", "4.4"],
+  ], M, 1.35, CW, [1.7, 1.4, 1.6, 1.6, 1.9, 2.0, 1.93], { fontSize: 16, rowH: 0.52 });
+  bullets(s, [
+    ["FBL ", "recovers fastest (≈ 4 s to 3 cm) but steers hardest (≈ 5× PID effort)"],
+    ["PID ", "≈ 5 s, smoothest commands"],
+    ["SMC ", "(current gains Q = [0.01, 0.03], φ = [0.1, 0.4]) leaves a slow tail: inside the boundary layer it acts like a weak P-law"],
+  ], M, 5.75, CW, 1.1, 16);
+}
+{
+  const s = content("General comparison across all experiments", "Each row is a different experiment; real-robot rows are what counts for the final verdict.");
+  table(s, [
+    ["Experiment", "SMC", "ISMC", "PID", "FBL (CTC-type)"],
+    ["Sim nominal RMSE [cm]", "—", "0.60", "0.82", "0.40"],
+    ["Sim side pull RMSE [cm]", "—", "2.41", "16.9", "8.97"],
+    ["Real plain figure-8 RMSE [cm]", "3.42*", "3.06", "1.48", "2.24"],
+    ["Real max error [cm]", "8.3*", "20.1", "3.6", "8.5"],
+    ["Real push: time to 3 cm [s]", "8.7–12.6", "—", "5.3–5.5", "3.9–4.7"],
+    ["Real push: tail after 5–10 s [cm]", "4–15", "—", "≈ 2", "≈ 1"],
+    ["Steering effort", "medium", "high (chatter)", "low", "high"],
+  ], M, 1.35, CW, [3.9, 1.9, 2.0, 1.9, 2.43], { fontSize: 16, rowH: 0.56 });
+  s.addText("* SMC plain number is run 3 (2 laps, earlier session); ISMC dropped after real-robot chatter.", { x: M, y: 5.95, w: CW, h: 0.35, fontSize: 13, italic: true, color: C.text2, margin: 0, isTextBox: true });
+  s.addText([
+    { text: "Verdict so far: ", options: { bold: true } },
+    { text: "PID is the best all-rounder on this robot, FBL the fastest to recover, and SMC needs a stronger reaching law (higher Q, smaller φ) to show its robustness on hardware." },
+  ], { x: M, y: 6.3, w: CW, h: 0.55, fontSize: 16, color: C.text1, margin: 0, isTextBox: true });
+}
+
+// =====================================================================
 sec("Navigation");
-divider("06", "Navigation: recovery from pushes and obstacles", "Nav2-inspired, but built around the SMC tracker.");
+divider("07", "Navigation: recovery from pushes and obstacles", "Nav2-inspired, but built around the SMC tracker.");
 {
   const s = content("Navigation architecture (smc_nav)", "The controller never sees obstacles directly; the planner gives it a path, the CBF filters its output.");
   box(s, M, 1.5, 2.6, 1.0, "Cartographer pose\n+ lidar scan", HX.accent2, HX.lt1, 14);
@@ -537,7 +612,7 @@ divider("06", "Navigation: recovery from pushes and obstacles", "Nav2-inspired, 
 
 // =====================================================================
 sec("Text writing");
-divider("07", "Writing ANISH on the floor", "Same controller and governor, new reference generator.");
+divider("08", "Writing ANISH on the floor", "Same controller and governor, new reference generator.");
 {
   const s = content("Text mode: letters as trajectories", "Corners are handled as stop-turn-go; strokes as straight segments tracked with high k₀.");
   img(s, "anish_path.png", M, 1.3, 7.5, 2.2, "ANISH planned path");
@@ -567,13 +642,13 @@ sec("Summary");
 {
   const s = pres.addSlide({ masterName: "TITLE_DARK", sectionTitle: section });
   s.addText("Results and next steps", { x: M, y: 0.5, w: CW, h: 0.8, fontFace: "Cambria", fontSize: 34, bold: true, color: C.background1, margin: 0, isTextBox: true });
-  const r = [["13.8 → 3.4 cm", "SMC tracking error after\nswitching to diff-drive model"], ["1.5 cm", "best real RMSE (PID);\nFBL 2.2, ISMC 3.1"], ["2.4 cm", "ISMC under side pull in sim\n(PID 16.9 cm)"], ["99 %", "path completed around a\nperson with A* rejoin"]];
+  const r = [["13.8 → 3.4 cm", "SMC tracking error after\nswitching to diff-drive model"], ["1.5 cm", "best real RMSE (PID);\nFBL 2.2, ISMC 3.1"], ["≈ 4 s", "FBL push recovery to 3 cm\n(PID ≈ 5 s, SMC 9–13 s)"], ["99 %", "path completed around a\nperson with A* rejoin"]];
   r.forEach((v, i) => {
     s.addText(v[0], { x: M + i * 3.05, y: 1.6, w: 2.95, h: 0.9, fontSize: 30, bold: true, color: C.accent1, margin: 0, isTextBox: true, fontFace: "Cambria" });
     s.addText(v[1], { x: M + i * 3.05, y: 2.5, w: 2.9, h: 0.9, fontSize: 16, color: C.background2, margin: 0, isTextBox: true, valign: "top" });
   });
   s.addText("Next", { x: M, y: 3.9, w: 4, h: 0.5, fontSize: 22, bold: true, color: C.background1, margin: 0, isTextBox: true });
-  const nx = ["Calibrate sim noise and delay to the real runs; retune ISMC/FBL for PID-level smoothness",
+  const nx = ["Retune SMC reaching law (higher Q, smaller φ) and repeat push tests with equal size/speed for all",
     "Plain run of the original SMC for a fair 4-way table",
     "Physical disturbance tests: side pull, drag sled, off-centre load, slope, bump, tether",
     "Joystick override that pauses smc_nav; tighter blocked-path margin"];
