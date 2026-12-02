@@ -5,6 +5,7 @@
 #                                           size:=0.5 period:=30.0 heading:=fixed|tangent laps:=2.0 run_name:=x
 #        smc.sh write ANISH [letter_h:=0.5]  write text on the floor (then: smc.sh navgo)
 #        smc.sh nav [k:=v]                  SMC + automatic relocalization + A* return + CBF; navgo / navstop
+#        smc.sh track [k:=v]                CONTROLLER-ONLY disturbance test (no A*/rejoin); trackgo / trackstop
 #        smc.sh navpause / navresume        optional operator hold/resume (not needed for automatic recovery)
 #        smc.sh go                          begin trajectory from CURRENT pose
 #        smc.sh stop                        stop trajectory (node stays loaded)
@@ -42,7 +43,7 @@ case "$1" in
     ;;
   nav)      # SMC + A* rejoin + recoveries + CBF (obstacles / pushes). stays open, Ctrl-C = e-stop + unload
     shift; need_vault
-    rexec "ros2 node list 2>/dev/null | grep -Eq 'smc_nav|smc_controller'" && { echo "a controller is already loaded; close its terminal first (clean restart: mp.sh killall)"; exit 1; }
+    rexec "ros2 node list 2>/dev/null | grep -Eq 'smc_nav|smc_controller|smc_track'" && { echo "a controller is already loaded; close its terminal first (clean restart: mp.sh killall)"; exit 1; }
     rexec "ros2 node list 2>/dev/null | grep -q carto_initpose" || { echo "Frozen-map localization required: carto.sh localize lab1"; exit 1; }
     ARGS=$(echo " $* " | sed 's/ --bg / /')
     if timeout 10 ssh -n -o BatchMode=yes "$ROBOT" "docker exec $C pgrep -f 'lib/smc_controller/[s]mc_nav'" >/dev/null 2>&1; then
@@ -57,6 +58,25 @@ case "$1" in
       timeout 10 ssh -n -o BatchMode=yes "$ROBOT" "docker exec $C pkill -INT -f '[n]av.launch.py'" >/dev/null 2>&1; sleep 1
       timeout 10 ssh -n -o BatchMode=yes "$ROBOT" "docker exec $C pkill -9 -f 'lib/smc_controller/[s]mc_nav'" >/dev/null 2>&1; echo "smc_nav e-stopped + unloaded"; }
     is_bg "$@" || rfg nav nav_stop
+    ;;
+  track)    # CONTROLLER-ONLY disturbance tests: no A* / rejoin / auto-recovery (CBF safety on). Ctrl-C = e-stop + unload
+    shift; need_vault
+    rexec "ros2 node list 2>/dev/null | grep -Eq 'smc_nav|smc_controller|smc_track'" && { echo "a controller is already loaded; close its terminal first (clean restart: mp.sh killall)"; exit 1; }
+    rexec "ros2 node list 2>/dev/null | grep -q carto_initpose" || { echo "Frozen-map localization required: carto.sh localize lab1"; exit 1; }
+    ARGS=$(echo " $* " | sed 's/ --bg / /')
+    rbg "source $CA/ros2_ws/install/setup.zsh; ros2 launch smc_controller track.launch.py $ARGS" track
+    sleep 4; echo "loaded smc_track (controller only). -> in ANOTHER terminal: smc.sh trackgo"
+    track_stop() {
+      rexec "ros2 topic pub --times 3 /smc/estop std_msgs/msg/Empty; ros2 topic pub --times 3 /controller/cmd_vel geometry_msgs/msg/Twist" >/dev/null 2>&1
+      timeout 10 ssh -n -o BatchMode=yes "$ROBOT" "docker exec $C pkill -INT -f '[t]rack.launch.py'" >/dev/null 2>&1; sleep 1
+      timeout 10 ssh -n -o BatchMode=yes "$ROBOT" "docker exec $C pkill -9 -f 'lib/smc_controller/[s]mc_track'" >/dev/null 2>&1; echo "smc_track e-stopped + unloaded"; }
+    is_bg "$@" || rfg track track_stop
+    ;;
+  trackgo)
+    rexec "ros2 service call /smc_track/start std_srvs/srv/Trigger" | grep -E "success|message"
+    ;;
+  trackstop)
+    rexec "ros2 service call /smc_track/stop std_srvs/srv/Trigger" | grep -E "success|message"
     ;;
   write)    # write TEXT on the floor: ./smc.sh write ANISH [letter_h:=0.5]   (stays open, Ctrl-C = e-stop)
     shift; TXT="${1:-ANISH}"; shift

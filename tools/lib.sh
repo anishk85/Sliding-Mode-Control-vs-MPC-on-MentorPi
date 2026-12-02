@@ -52,7 +52,7 @@ battery_ok() {  # prints voltage, fails if below BATT_MIN_MV (or unreadable)
 stop_all() {   # stop factory bringup + all ROS nodes in ONE robot call (Hiwonder ~/.stop_ros.sh kills its own shell and hangs)
   echo "  stopping old ROS processes on robot ..."
   timeout 10 ssh -n -o BatchMode=yes "$ROBOT" "sudo systemctl stop start_node.service" >/dev/null 2>&1
-  timeout 20 ssh -n -o BatchMode=yes "$ROBOT" "docker exec $C bash -c 'for p in [r]obot.launch.py [b]ringup.launch.py [c]arto.launch.py [s]mc.launch.py [n]av.launch.py [r]os_robot_controller [o]dom_publisher [o]radar_scan [e]kf_node [a]pply_calib [c]omplementary_filter [j]oystick_control [j]oy_node [r]obot_state_publisher [j]oint_state_publisher [s]tatic_transform_publisher [a]urora930 [c]artographer_ [i]nitpose_node [s]mc_node [s]mc_nav [i]nit_pose; do pkill -9 -f \$p; done; exit 0'" >/dev/null 2>&1
+  timeout 20 ssh -n -o BatchMode=yes "$ROBOT" "docker exec $C bash -c 'for p in [r]obot.launch.py [b]ringup.launch.py [c]arto.launch.py [s]mc.launch.py [n]av.launch.py [t]rack.launch.py [r]os_robot_controller [o]dom_publisher [o]radar_scan [e]kf_node [a]pply_calib [c]omplementary_filter [j]oystick_control [j]oy_node [r]obot_state_publisher [j]oint_state_publisher [s]tatic_transform_publisher [a]urora930 [c]artographer_ [i]nitpose_node [s]mc_node [s]mc_nav [s]mc_track [i]nit_pose; do pkill -9 -f \$p; done; exit 0'" >/dev/null 2>&1
   sleep 1
 }
 
